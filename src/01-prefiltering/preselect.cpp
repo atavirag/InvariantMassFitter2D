@@ -2,7 +2,9 @@
 #include "TreeSelector.h"
 #include <TFile.h>
 #include <TKey.h>
-#include <TDirectoryFile.h>
+#include <TChain.h>
+#include <TString.h>
+#include <TDirectory.h>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -27,15 +29,12 @@ int preselect() {
     string output_dir = config["output_dir"];
 
     // Fixed parameters
-    double pt_min    = config["fixed"]["pt_min"];
-    double pt_max    = config["fixed"]["pt_max"];
     double eta_min   = config["fixed"]["eta_min"];
     double eta_max   = config["fixed"]["eta_max"];
     bool   remove_ambiguous = config["fixed"]["remove_ambiguous"];
 
     vector<double> mass_mins = config["mass_bins"]["min"].get<vector<double>>();
     vector<double> mass_maxs = config["mass_bins"]["max"].get<vector<double>>();
-
 
     // --- Open input file ---
     TFile* file = TFile::Open(input_file.c_str(), "read");
@@ -44,58 +43,76 @@ int preselect() {
         return 1;
     }
 
-    TKey* key = (TKey*)file->GetListOfKeys()->At(0);
-    if (!key) {
-        cout << ">> ERROR: Key not found" << endl;
+    // --- Chain the tree of every DF_* folder ---
+    TChain chain(tree_name.c_str());
+    int nDfWithTree = 0;
+    TIter next(file->GetListOfKeys());
+    while (auto* key = static_cast<TKey*>(next())) {
+        if (!TString(key->GetName()).BeginsWith("DF_")) continue;
+        auto* dir = dynamic_cast<TDirectory*>(key->ReadObj());
+        if (!dir) continue;
+        const bool hasTree = dir->GetListOfKeys()->FindObject(tree_name.c_str()) != nullptr;
+        delete dir;
+        if (!hasTree) continue;   // DF without pairs
+        chain.Add((input_file + "/" + key->GetName() + "/" + tree_name).c_str());
+        ++nDfWithTree;
+    }
+    file->Close();
+
+    if (nDfWithTree == 0) {
+        cout << ">> ERROR: Tree '" << tree_name << "' not found in any DF_* folder" << endl;
         return 1;
     }
+    cout << ">> Chained " << nDfWithTree << " DFs, " << chain.GetEntries() << " entries" << endl;
 
-    TDirectoryFile* dir = (TDirectoryFile*)file->Get(key->GetName());
-    TTree* tree = (TTree*)dir->Get(tree_name.c_str());
-    if (!tree) {
-        cout << ">> ERROR: Tree '" << tree_name << "' not found in file" << endl;
-        return 1;
-    }
-
-    TreeReader reader(tree);
+    TreeReader reader(&chain);
     auto rawEntries = reader.getAllEntries();
     reader.countPairEntries();
 
     // --- Loop over all combinations of mass min and max ---
-    vector<double> bins = config["pair_pt_bins"].get<vector<double>>();
+    vector<double> binsPair = config["pair_pt_bins"].get<vector<double>>();
+    vector<double> binsCand = config["cand_pt_bins"].get<vector<double>>();
+
+    // Format labels for output filenames
+    auto fmt = [](double v) {
+        ostringstream ss;
+        ss << (int)v;
+        return ss.str();
+    };
+
     for (double mass_min : mass_mins) {
         for (double mass_max : mass_maxs) {
 
-        cout << "\n>> Mass window: [" << mass_min << ", " << mass_max << "]" << endl;
+            cout << "\n>> Mass window: [" << mass_min << ", " << mass_max << "]" << endl;
 
-        // --- Loop over pt bins ---
-        for (size_t i = 0; i + 1 < bins.size(); i++) {
-            double pair_pt_min = bins[i];
-            double pair_pt_max = bins[i + 1];
+            // --- Loop over pt bins ---
+            for (size_t i = 0; i + 1 < binsPair.size(); i++) {
+                double pair_pt_min = binsPair[i];
+                double pair_pt_max = binsPair[i + 1];
+                for (size_t j = 0; j + 1 < binsCand.size(); j++) {
+                    double pt_min = binsCand[j];
+                    double pt_max = binsCand[j + 1];
 
-            // Format labels for output filenames
-            auto fmt = [](double v) {
-                ostringstream ss;
-                ss << (int)v;
-                return ss.str();
-            };
-            string pt_label   = fmt(pair_pt_min) + "_" + fmt(pair_pt_max);
-            string mass_label = to_string(mass_min).substr(0, 4) + "_" + to_string(mass_max).substr(0, 4);
-            string eta_label  = to_string(eta_max).substr(0, 3);
+                    string pair_pt_label = fmt(pair_pt_min) + "_" + fmt(pair_pt_max);
+                    string pt_label      = fmt(pt_min) + "_" + fmt(pt_max);
+                    string mass_label    = to_string(mass_min).substr(0, 4) + "_" + to_string(mass_max).substr(0, 4);
+                    string eta_label     = to_string(eta_max).substr(0, 3);
 
-            string output_os = output_dir + "/OS_pairs_mass_" + mass_label + "_eta_" + eta_label + "_pairPt_" + pt_label + ".root";
-            string output_ls = output_dir + "/LS_pairs_mass_" + mass_label + "_eta_" + eta_label + "_pairPt_" + pt_label + ".root";
+                    string output_os = output_dir + "/OS_pairs_mass_" + mass_label + "_eta_" + eta_label + "_pairPt_" + pair_pt_label + "_candPt_" + pt_label + ".root";
+                    string output_ls = output_dir + "/LS_pairs_mass_" + mass_label + "_eta_" + eta_label + "_pairPt_" + pair_pt_label + "_candPt_" + pt_label + ".root";
 
-            cout << "   >> pairPt [" << pair_pt_min << ", " << pair_pt_max << "]" << endl;
-            cout << "      OS -> " << output_os << endl;
-            cout << "      LS -> " << output_ls << endl;
+                    cout << "   >> pairPt [" << pair_pt_min << ", " << pair_pt_max << "]" << endl;
+                    cout << "      candPt [" << pt_min << ", " << pt_max << "]" << endl;
+                    cout << "      OS -> " << output_os << endl;
+                    cout << "      LS -> " << output_ls << endl;
 
-            TreeSelector selector(rawEntries);
-            selector.applyCuts(pt_min, pt_max, eta_min, eta_max, remove_ambiguous);
-            selector.applyPairPtCut(pair_pt_min, pair_pt_max);
-            selector.applyMassCutsAndDuplicate(mass_min, mass_max);
-            selector.saveTreesOSvsLS(output_os.c_str(), output_ls.c_str());
-        }  // end pt bin loop
+                    TreeSelector selector(rawEntries);
+                    selector.applyCuts(pt_min, pt_max, eta_min, eta_max, remove_ambiguous);
+                    selector.applyPairPtCut(pair_pt_min, pair_pt_max);
+                    selector.applyMassCutsAndDuplicate(mass_min, mass_max);
+                    selector.saveTreesOSvsLS(output_os.c_str(), output_ls.c_str());
+                }  // end cand pt bin loop
+            }  // end pair pt bin loop
         }  // end mass_max loop
     }  // end mass_min loop
 
