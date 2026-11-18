@@ -40,11 +40,12 @@ string fmtEta(double v) {
     return to_string(v).substr(0, 3);
 }
 
-// Build the label used in all filenames for a given bin, e.g. "mass_1.71_2.05_eta_0.7_pairPt_0_2"
-string binLabel(double mass_min, double mass_max, double eta, double pt_min, double pt_max) {
+// Build the label used in all filenames for a given bin, e.g. "mass_1.71_2.05_eta_0.7_pairPt_0_2_candPt_1_2"
+string binLabel(double mass_min, double mass_max, double eta, double pair_pt_min, double pair_pt_max, double pt_min, double pt_max) {
     return "mass_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
          + "_eta_"    + fmtEta(eta)
-         + "_pairPt_" + fmtPt(pt_min) + "_" + fmtPt(pt_max);
+         + "_pairPt_" + fmtPt(pair_pt_min) + "_" + fmtPt(pair_pt_max)
+         + "_candPt_" + fmtPt(pt_min) + "_" + fmtPt(pt_max);
 }
 
 // Bin edge as written, without truncation: 1 -> "1", 1.5 -> "1.5"
@@ -54,10 +55,10 @@ string fmtBinEdge(double v) {
     return ss.str();
 }
 
-// Label for ME fits, e.g. "mass_1.73_2.05_eta_0.7"
-string meBinLabel(double mass_min, double mass_max, double eta) {
+// Label for ME fits, e.g. "mass_1.73_2.05_eta_0.7_1_2"
+string meBinLabel(double mass_min, double mass_max, double eta, double pt_min, double pt_max) {
     return "mass_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
-         + "_eta_" + fmtEta(eta);
+         + "_eta_" + fmtEta(eta) + "_candPt_" + fmtPt(pt_min) + "_" + fmtPt(pt_max);
 }
 
 // 1D prefit of the mixed-event candidate mass spectra (m1 and m2) in one candidate-pT bin.
@@ -66,6 +67,8 @@ bool runOneBinME(const json& cfg, double mass_min, double mass_max) {
 
     const json& me = cfg["me_fit"];
     double eta        = cfg["eta"];
+    double pt_min = cfg["pt_range"][0];
+    double pt_max = cfg["pt_range"][1];
     string input_dir  = cfg["input_dir"];
     string output_dir = cfg["output_dir"];
     string plots_dir  = cfg["plots_dir"];
@@ -73,8 +76,8 @@ bool runOneBinME(const json& cfg, double mass_min, double mass_max) {
 
     // Same naming as preselect: me_tree_<mmin>_<mmax>_eta_<eta>.root
     string me_file = input_dir + "/me_tree_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
-                   + "_eta_" + fmtEta(eta) + ".root";
-    string label = meBinLabel(mass_min, mass_max, eta);
+                   + "_eta_" + fmtEta(eta)+ "_" + to_string(int(pt_min)) + "_" + to_string(int(pt_max)) + ".root";
+    string label = meBinLabel(mass_min, mass_max, eta, pt_min, pt_max);
 
     // New fitter for every bin: the workspace pdf names must not clash.
     // (isValid() refers to the OS/LS files only, so it is not used here.)
@@ -121,14 +124,14 @@ bool runOneBinME(const json& cfg, double mass_min, double mass_max) {
 
 // Returns false if the bin could not be processed (missing input, missing efficiency map, ...)
 bool runOneBin(const json& cfg, double mass_min, double mass_max,
-               double pt_min, double pt_max, const string& mode) {
+               double pair_pt_min, double pair_pt_max, double cand_pt_min, double cand_pt_max, const string& mode) {
 
     double eta        = cfg["eta"];
     string input_dir  = cfg["input_dir"];
     string output_dir = cfg["output_dir"];
     string plots_dir  = cfg["plots_dir"];
 
-    string label = binLabel(mass_min, mass_max, eta, pt_min, pt_max);
+    string label = binLabel(mass_min, mass_max, eta, pair_pt_min, pair_pt_max, cand_pt_min, cand_pt_max);
 
     string os_file = input_dir + "/OS_pairs_" + label + ".root";
     string ls_file = input_dir + "/LS_pairs_" + label + ".root";
@@ -142,7 +145,6 @@ bool runOneBin(const json& cfg, double mass_min, double mass_max,
     fitter.setLSShapeFromOS(cfg["set_LS_shape_from_OS"]);
 
     fitter.setMassRange(mass_min, mass_max, mass_min, mass_max);
-    fitter.setPtRange(cfg["pt_range"][0], cfg["pt_range"][1]);
     if (cfg.contains("min_efficiency")) fitter.setMinEfficiency(cfg["min_efficiency"].get<double>());
 
     std::string const sgnFunction = cfg["fit_functions"]["signal"];
@@ -236,7 +238,8 @@ int runFitter(int argc, char** argv) {
     json cfg;
     config_file >> cfg;
 
-    vector<double> pt_bins   = cfg["pair_pt_bins"].get<vector<double>>();
+    vector<double> pair_pt_bins   = cfg["pair_pt_bins"].get<vector<double>>();
+    vector<double> cand_pt_bins   = cfg["cand_pt_bins"].get<vector<double>>();
     vector<double> mass_mins = cfg["mass_bins"]["min"].get<vector<double>>();
     vector<double> mass_maxs = cfg["mass_bins"]["max"].get<vector<double>>();
 
@@ -247,17 +250,22 @@ int runFitter(int argc, char** argv) {
         for (double mass_min : mass_mins) {
             for (double mass_max : mass_maxs) {
                 if (mass_min >= mass_max) continue; // meaningless window
-                for (size_t i = 0; i + 1 < pt_bins.size(); i++) {
-                    double pt_min = pt_bins[i];
-                    double pt_max = pt_bins[i + 1];
+                for (size_t i = 0; i + 1 < pair_pt_bins.size(); i++) {
+                    double pair_pt_min = pair_pt_bins[i];
+                    double pair_pt_max = pair_pt_bins[i + 1];
+                    for (size_t j = 0; j + 1 < cand_pt_bins.size(); j++) {
+                        double cand_pt_min = cand_pt_bins[j];
+                        double cand_pt_max = cand_pt_bins[j + 1];
 
-                    cout << "\n>> mass [" << mass_min << ", " << mass_max << "]"
-                         << "  pairPt [" << pt_min << ", " << pt_max << "]" << endl;
+                        cout << "\n>> mass [" << mass_min << ", " << mass_max << "]"
+                             << "  pairPt [" << pair_pt_min << ", " << pair_pt_max << "]"
+                             << "  candPt [" << cand_pt_min << ", " << cand_pt_max << "]" << endl;
 
-                    for (const char* mode : {"basic", "efficiency", "efficiency_hybrid", "reflections", "reflections_raw"}) {
-                        if (cfg["modes"].contains(mode) && cfg["modes"][mode]["enabled"]) {
-                            cout << "   [" << mode << "]" << endl;
-                            if (!runOneBin(cfg, mass_min, mass_max, pt_min, pt_max, mode)) nFailed++;
+                        for (const char* mode : {"basic", "efficiency", "efficiency_hybrid", "reflections", "reflections_raw"}) {
+                            if (cfg["modes"].contains(mode) && cfg["modes"][mode]["enabled"]) {
+                                cout << "   [" << mode << "]" << endl;
+                                if (!runOneBin(cfg, mass_min, mass_max, pair_pt_min, pair_pt_max, cand_pt_min, cand_pt_max, mode)) nFailed++;
+                            }
                         }
                     }
                 }

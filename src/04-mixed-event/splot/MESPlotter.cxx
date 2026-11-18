@@ -2,6 +2,7 @@
 
 #include <TLeaf.h>
 #include <TMath.h>
+#include <TString.h>
 
 #include <algorithm>
 #include <cmath>
@@ -74,8 +75,10 @@ bool MESPlotter::run(const std::string& tag) {
     TLeaf *lm2 = _tree->GetLeaf("m2"), *lpt2 = _tree->GetLeaf("pt2");
     if (!lm1 || !lpt1 || !lm2 || !lpt2) { std::cerr << "Branches m1/pt1/m2/pt2 not found\n"; return false; }
 
+    const int nb = _weights.nBins();
+
     struct H1 { Val x; TH1D* h[kNW]; };
-    struct H2 { Val x, y; TH2D* h[kNW]; };
+    struct H2 { Val x, y; TH2D* h[kNW]; std::vector<TH2D*> hd[kNW]; };   // hd: [species][a * nb + b]
     std::vector<H1> h1;
     std::vector<H2> h2;
 
@@ -97,20 +100,31 @@ bool MESPlotter::run(const std::string& tag) {
     for (const Var2D& v : _vars2D) {
         Val x = resolve(_tree, v.nameX), y = resolve(_tree, v.nameY);
         if (!x || !y) { std::cerr << "Variables " << v.nameX << " / " << v.nameY << " not available, skipped\n"; continue; }
-        H2 e; e.x = x; e.y = y;
-        for (int k = 0; k < kNW; k++) {
-            auto h = std::make_unique<TH2D>(("h2_" + tag + "_" + v.nameX + "_" + v.nameY + "_" + speciesName(k)).c_str(),
-                                            (tag + " " + speciesName(k) + ";" + v.nameX + ";" + v.nameY + ";sWeighted entries").c_str(),
+        auto make = [&](const std::string& name, const std::string& title) {
+            auto h = std::make_unique<TH2D>(name.c_str(), title.c_str(),
                                             v.nBinsX, v.minX, v.maxX, v.nBinsY, v.minY, v.maxY);
             h->Sumw2();
             h->SetDirectory(nullptr);
-            e.h[k] = h.get();
+            TH2D* p = h.get();
             _histos2D.push_back(std::move(h));
+            return p;
+        };
+        H2 e; e.x = x; e.y = y;
+        for (int k = 0; k < kNW; k++) {
+            const std::string base = "h2_" + tag + "_" + v.nameX + "_" + v.nameY + "_" + speciesName(k);
+            const std::string axes = ";" + v.nameX + ";" + v.nameY + ";sWeighted entries";
+            e.h[k] = make(base, tag + " " + speciesName(k) + axes);
+            e.hd[k].resize(nb * nb);
+            for (int a = 0; a < nb; a++)
+                for (int b = 0; b < nb; b++)
+                    e.hd[k][a * nb + b] = make(
+                        base + "_pt1_" + std::to_string(a) + "_pt2_" + std::to_string(b),
+                        Form("%s %s, p_{T}^{1} [%g,%g), p_{T}^{2} [%g,%g)%s", tag.c_str(), speciesName(k),
+                             _ptLo[a], _ptHi[a], _ptLo[b], _ptHi[b], axes.c_str()));
         }
         h2.push_back(e);
     }
 
-    const int nb = _weights.nBins();
     std::vector<std::vector<double>> nIn(nb, std::vector<double>(nb, 0.));
     std::vector<double> sum(kNW, 0.);
     long nSkipped = 0;
@@ -132,7 +146,13 @@ bool MESPlotter::run(const std::string& tag) {
         nIn[a][b] += 1.;
         for (int k = 0; k < kNW; k++) sum[k] += w[k];
         for (auto& e : h1) { const double x = e.x(); for (int k = 0; k < kNW; k++) e.h[k]->Fill(x, w[k]); }
-        for (auto& e : h2) { const double x = e.x(), y = e.y(); for (int k = 0; k < kNW; k++) e.h[k]->Fill(x, y, w[k]); }
+        for (auto& e : h2) {
+            const double x = e.x(), y = e.y();
+            for (int k = 0; k < kNW; k++) {
+                e.h[k]->Fill(x, y, w[k]);
+                e.hd[k][a * nb + b]->Fill(x, y, w[k]);
+            }
+        }
     }
 
     // Sanity checks: expected sum of each species weight from the fitted signal fractions
@@ -155,7 +175,7 @@ TH2D* MESPlotter::find2D(const std::string& name) const {
     return nullptr;
 }
 
-TH2D* MESPlotter::addNormalized2D(const std::string& name, double plateauX, double plateauY) {
+TH2D* MESPlotter::addNormalized2D(const std::string& name, double plateauX, double plateauY, bool verbose) {
     TH2D* src = find2D(name);
     if (!src) { std::cerr << "Histogram " << name << " not found\n"; return nullptr; }
 
@@ -174,9 +194,20 @@ TH2D* MESPlotter::addNormalized2D(const std::string& name, double plateauX, doub
     std::unique_ptr<TH2D> h(static_cast<TH2D*>(src->Clone((name + "_norm").c_str())));
     h->SetDirectory(nullptr);
     h->Scale(nPlateau / sum);
-    std::cout << name << ": plateau mean = " << sum / nPlateau << " (" << nPlateau << " bins)\n";
+    if (verbose) std::cout << name << ": plateau mean = " << sum / nPlateau << " (" << nPlateau << " bins)\n";
     _histos2D.push_back(std::move(h));
     return _histos2D.back().get();
+}
+
+int MESPlotter::addNormalized2DDiff(const std::string& base, double plateauX, double plateauY) {
+    const int nb = _weights.nBins();
+    int nOk = 0;
+    for (int a = 0; a < nb; a++)
+        for (int b = 0; b < nb; b++)
+            if (addNormalized2D(base + "_pt1_" + std::to_string(a) + "_pt2_" + std::to_string(b),
+                                plateauX, plateauY, false)) nOk++;
+    std::cout << base << ": " << nOk << " / " << nb * nb << " (pT1, pT2) bins normalized\n";
+    return nOk;
 }
 
 void MESPlotter::save(const std::string& outFile) {

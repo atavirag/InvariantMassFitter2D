@@ -1,23 +1,24 @@
-// TreeReader.h
 #pragma once
-#include "TTree.h"
-#include <tuple>
+#include <TFile.h>
+#include <string>
 #include <vector>
 #include "MECandidates.h"
 
+// Reads the DMesonInfoCand table from every DF_* directory of an AO2D-like file.
+//
+// legacy = true reads the OLD Cand1 table (columns fPtD, fEtaD, fPhiD, fMD, fDType, fPoolBinD,
+// fGIndexColD, fTimestampD: one row per selected hypothesis, no rapidity, no second mass).
+// Temporary fallback to keep using data produced with the previous task version.
 class METreeReader {
 public:
-    METreeReader(TTree* tree1, TTree* tree2);
-    std::tuple<std::vector<MECandidates>, std::vector<MECandidates>> getAllEntries(); // returns a tuple of {entriesCand1, entriesCand2}
+    METreeReader(TFile* file, const std::string& treeName, bool legacy = false);
+    std::vector<MECandidates> getAllEntries();
 
 private:
-    TTree* _tree1;
-    TTree* _tree2;
+    std::vector<MECandidates> readLegacy();
+    std::vector<MECandidates> readCurrent();
 
-    // Branch variables
-    float ptCand1, ptCand2, etaCand1, etaCand2, phiCand1, phiCand2;
-    float mDCand1, mDCand2;
-    UChar_t typeCand1, typeCand2;
-    int poolBinCand1, poolBinCand2, gIndexColCand1, gIndexColCand2;
-    Long64_t timestampCand1, timestampCand2;
+    TFile* _file;
+    std::string _treeName;
+    bool _legacy;
 };

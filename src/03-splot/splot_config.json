@@ -1,9 +1,12 @@
 {
+  "use_efficiency": false,
   "eta": 0.7,
   "background": "exponential",
+  "_fit_suffix": "_corrected",
   "fit_suffix": "",
   "mass_bins": { "min": [1.73], "max": [2.05] },
   "pair_pt_bins": [0, 100],
+  "pt_bins": [1, 1000],
 
   "fit_results_dir": "/home/at52936/analysis/double-D/InvariantMassFitter2D/data/data_2026_full",
   "output_dir":      "/home/at52936/analysis/double-D/InvariantMassFitter2D/data/splot_2026",
@@ -21,11 +24,16 @@
     { "name": "phi2",     "bins": 36, "min": 0.0, "max": 6.2832 },
     { "name": "deltaY",   "bins": 28, "min": -1.4,  "max": 1.4 },
     { "name": "deltaPhi", "bins": 40, "min": 0,     "max": 3.14159 },
-    { "name": "deltaEta", "bins": 40, "min": -1.4,  "max": 1.4 }
+    { "name": "deltaEta", "bins": 40, "min": -1.4,  "max": 1.4 },
+    { "name": "deltaPhiCorrelations", "bins": 64, "min": -1.57079633, "max": 4.71238898 }
   ],
   "variables2D": [
   {
     "x": { "name": "deltaEta",             "bins": 30, "min": -1.5, "max": 1.5 },
+    "y": { "name": "deltaPhiCorrelations", "bins": 64, "min": -1.57079633, "max": 4.71238898 }
+  },
+  {
+    "x": { "name": "deltaY",             "bins": 30, "min": -1.5, "max": 1.5 },
     "y": { "name": "deltaPhiCorrelations", "bins": 64, "min": -1.57079633, "max": 4.71238898 }
   }
 ]

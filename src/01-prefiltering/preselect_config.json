@@ -4,20 +4,20 @@
   "tree_name": "O2d0pair",
   "output_dir": " ~/analysis/double-D/InvariantMassFitter2D/data/data_2026_full",
   "fixed": {
-    "pt_min": 1.0,
-    "pt_max": 1000.0,
     "eta_min": -0.7,
     "eta_max": 0.7,
-    "remove_ambiguous": true
+    "remove_ambiguous": false
   },
-  "mass_bins": {
+  "_mass_bins": {
     "min": [1.70, 1.71, 1.72, 1.73, 1.74, 1.75],
     "max": [2.00, 2.01, 2.02, 2.03, 2.04, 2.05, 2.06]
   },
-  "_mass_bins": {
-    "min": [1.74],
+  "mass_bins": {
+    "min": [1.73],
     "max": [2.05]
   },
   "_pair_pt_bins": [0.0, 2.0, 4.0, 5.0, 6.0, 8.0, 10.0, 24.0],
-  "pair_pt_bins": [0.0, 100.0]
+  "pair_pt_bins": [0.0, 100.0],
+  "_cand_pt_bins": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 24],
+  "cand_pt_bins": [1, 1000]
 }

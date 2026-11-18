@@ -1,24 +1,23 @@
-// MESelector.h
 #pragma once
-#include <vector>
 #include <string>
+#include <vector>
 #include "MECandidates.h"
 #include "MEPair.h"
-#include "TFile.h"
-#include "TTree.h"
-#include "Math/Vector4D.h"
 
 class MESelector {
 public:
-    MESelector(const std::tuple<std::vector<MECandidates>, std::vector<MECandidates>>& rawEntries);
+    explicit MESelector(const std::vector<MECandidates>& rawEntries);
     void applyCuts(double ptMin, double ptMax, double etaMin, double etaMax, double massMin, double massMax, bool removeAmbiguous = true);
-    void deduplicate();
+    // Pairs candidates of different events in the same pool bin; each unordered event pair is used once
     void buildMixedPairs(int mixDepth);
-    void saveOutputTrees(const std::string& outputname); // stores output as a histo in a root file
+    void saveOutputTrees(const std::string& outputname);
 
 private:
-    std::tuple<std::vector<MECandidates>, std::vector<MECandidates>> _selectedEntries;
-    std::tuple<std::vector<MECandidates>, std::vector<MECandidates>> _rawEntries;
-    std::vector<MEPair> _pairs;
+    // Canonical ordering (same as the same-event task): D0 first; higher pT first for equal flavours
+    static bool reverseOrder(const MECandidates& a, const MECandidates& b);
+    void fillPairs(const std::vector<const MECandidates*>& event1, const std::vector<const MECandidates*>& event2, int poolBin);
 
+    const std::vector<MECandidates>& _rawEntries;
+    std::vector<MECandidates> _selectedEntries;
+    std::vector<MEPair> _pairs;
 };

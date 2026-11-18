@@ -146,8 +146,8 @@ TString const hNameGenNonPrompt  = TString(jsonData["histos"]["hNameGenNonPrompt
     int const nbinsY = hPtVsYGen->GetYaxis()->GetNbins();
     int const nbinsNContrib = hPtVsYGen->GetZaxis()->GetNbins();
 
-    int y_min = hPtVsYGen->GetYaxis()->FindBin(-0.5);
-    int y_max = hPtVsYGen->GetYaxis()->FindBin(0.5);
+    int y_min = hPtVsYGen->GetYaxis()->FindBin(-0.7);
+    int y_max = hPtVsYGen->GetYaxis()->FindBin(0.7);
 
     if (debug)
     {
@@ -299,6 +299,7 @@ TString const hNameGenNonPrompt  = TString(jsonData["histos"]["hNameGenNonPrompt
 
     hEfficiencyMap->GetZaxis()->SetTitle("(Acc x #epsilon)");   // Set Z-axis title
     hEfficiencyMap->GetXaxis()->SetTitle("#it{p}_{T} (GeV/#it{c})");   // Set Z-axis title
+    hEfficiencyMap->SetTitle("");
     hEfficiencyMap->GetZaxis()->SetTitleSize(0.05);       // Adjust title size
     hEfficiencyMap->GetZaxis()->SetTitleOffset(1.0);      // Adjust title position
     hEfficiencyMap->SetStats(0);
@@ -323,7 +324,7 @@ TString const hNameGenNonPrompt  = TString(jsonData["histos"]["hNameGenNonPrompt
     ptTitle->SetTextAlign(11);
 
     // Add text lines
-    ptTitle->AddText("#scale[1.35]{This Thesis}");
+    ptTitle->AddText("#scale[1.15]{ALICE Work in progress}");
 
     TPaveText *pt = new TPaveText(0.12, 0.8, 0.4, 0.94, "brNDC");
     pt->SetTextFont(42);

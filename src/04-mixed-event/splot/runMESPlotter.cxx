@@ -1,4 +1,6 @@
-// Runs the ME sPlot step for all mass windows, using splot_config.json
+// Runs the ME sPlot step for all mass windows, using splot_config.json.
+// The ME is built differentially in (pT1 bin, pT2 bin) with the candidate-pT bins "pt_bins" of the config
+// (the same list is used by runSPlot, so SE and ME bins match).
 #include "MESPlotter.h"
 
 #include <TCanvas.h>
@@ -25,13 +27,18 @@ string expandPath(const string& p) {
 }
 string fmtMass(double v) { return to_string(v).substr(0, 4); }
 string fmtEta(double v)  { return to_string(v).substr(0, 3); }
+string fmtBinEdge(double v) { ostringstream ss; ss << v; return ss.str(); }
 
 // Must match the label used for the ME fit file names in runFit.cxx
 string meLabel(double mass_min, double mass_max, double eta) {
     return "mass_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
          + "_eta_" + fmtEta(eta);
 }
+string meBinLabel(double mass_min, double mass_max, double eta, double pt_min, double pt_max) {
+    return meLabel(mass_min, mass_max, eta) + "_candPt_" + fmtBinEdge(pt_min) + "_" + fmtBinEdge(pt_max);
+}
 
+// Summary plot of the pT-integrated ME
 void plotCorrelation(MESPlotter& sp, const string& tag, const string& nx, const string& ny, const string& prefix) {
     const string base = "h2_" + tag + "_" + nx + "_" + ny + "_";
     TH2D* hAll = sp.find2D(base + "All");
@@ -81,6 +88,7 @@ int runMESPlotter(int argc, char** argv) {
     filesystem::create_directories(out_dir);
     filesystem::create_directories(plots_dir);
 
+    vector<double> pt_bins   = cfg.at("pt_bins").get<vector<double>>();   // candidate-pT bins (shared with runSPlot)
     vector<double> mass_mins = cfg["mass_bins"]["min"].get<vector<double>>();
     vector<double> mass_maxs = cfg["mass_bins"]["max"].get<vector<double>>();
     const double normDeta = me.value("norm_deta", 0.2), normDphi = me.value("norm_dphi", 0.4);
@@ -92,16 +100,19 @@ int runMESPlotter(int argc, char** argv) {
             const string mlabel = meLabel(mass_min, mass_max, eta);
             cout << "\n>> [ME sPlot] " << mlabel << endl;
 
-            MESPlotter sp(input_dir + "/me_tree_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
-                          + "_eta_" + fmtEta(eta) + ".root", tree);
+            const string treeFile = input_dir + "/me_tree_" + fmtMass(mass_min) + "_" + fmtMass(mass_max)
+                                    + "_eta_" + fmtEta(eta) + "_" + to_string(int(pt_bins.front())) + "_" + to_string(int(pt_bins.back())) + ".root";
+            cout << "ME tree: " << treeFile << endl;
+            MESPlotter sp(treeFile, tree);
 
-            // Single fit for the whole sample: one "bin" covering all pT
-            const string fitFile = fit_dir + "/fit_results_me_" + bkg + suffix + "_" + mlabel + ".root";
-            if (!sp.addBin(0., 1e9, fitFile)) {
-                cerr << "  >> SKIPPING: could not load " << fitFile << endl;
-                nFailed++;
-                continue;
+            // One prefit per candidate-pT bin
+            bool ok = true;
+            for (size_t i = 0; i + 1 < pt_bins.size() && ok; i++) {
+                const string fitFile = fit_dir + "/fit_results_me_" + bkg + suffix + "_"
+                                     + meBinLabel(mass_min, mass_max, eta, pt_bins[i], pt_bins[i + 1]) + ".root";
+                ok = sp.addBin(pt_bins[i], pt_bins[i + 1], fitFile);
             }
+            if (!ok) { cerr << "  >> SKIPPING: not all pT-bin fits could be loaded" << endl; nFailed++; continue; }
 
             for (const auto& v : cfg["variables"])
                 sp.addVariable(v["name"].get<string>(), v["bins"].get<int>(), v["min"].get<double>(), v["max"].get<double>());
@@ -113,7 +124,9 @@ int runMESPlotter(int argc, char** argv) {
 
             for (const auto& v : cfg["variables2D"]) {
                 const string nx = v["x"]["name"], ny = v["y"]["name"];
-                sp.addNormalized2D("h2_me_" + nx + "_" + ny + "_SgnSgn", normDeta, normDphi);
+                const string base = "h2_me_" + nx + "_" + ny + "_SgnSgn";
+                sp.addNormalized2D(base, normDeta, normDphi);                 // pT-integrated (for comparison)
+                sp.addNormalized2DDiff(base, normDeta, normDphi);             // per (pT1, pT2) bin
                 plotCorrelation(sp, "me", nx, ny, plots_dir + "/me_splot_" + mlabel);
             }
             sp.save(out_dir + "/splot_me_" + mlabel + ".root");

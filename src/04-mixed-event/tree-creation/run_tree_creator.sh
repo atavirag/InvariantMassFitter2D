@@ -24,7 +24,7 @@ gSystem->AddIncludePath("-I$SRC_DIR");
 
 .L METreeReader.cxx+
 .L MESelector.cxx+
-.x MEPreselect.cpp+
+.x MECreator.cpp+
 
 .q
 EOF

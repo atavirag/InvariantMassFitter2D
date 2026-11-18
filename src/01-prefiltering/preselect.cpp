@@ -5,6 +5,7 @@
 #include <TChain.h>
 #include <TString.h>
 #include <TDirectory.h>
+#include <TChainElement.h>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -45,6 +46,10 @@ int preselect() {
 
     // --- Chain the tree of every DF_* folder ---
     TChain chain(tree_name.c_str());
+    cout << ">> Total entries: " << chain.GetEntries() << endl;   // also loads all trees
+    TIter it(chain.GetListOfFiles());
+    while (auto* el = static_cast<TChainElement*>(it()))
+        cout << "   " << el->GetName() << ": " << el->GetEntries() << endl;
     int nDfWithTree = 0;
     TIter next(file->GetListOfKeys());
     while (auto* key = static_cast<TKey*>(next())) {
