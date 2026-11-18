@@ -75,7 +75,7 @@ def plot_differential_xsecs(pt_bins, xsecs, pair_type):
     plt.tick_params(direction='in')
     plt.tight_layout()
 
-    plt.savefig(f"test/cross_sections/differential_xsec_{pair_type}.pdf")
+    plt.savefig(f"test/2026_mb_pp/cross_sections/differential_xsec_{pair_type}.pdf")
     plt.close()
 
     return
@@ -142,7 +142,7 @@ def plot_differential_xsecs_both(pt_bins, xsecs_os, xsecs_ls):
     ax.text(0.55, 0.84, r'$\mathrm{D}^0 \rightarrow K^- \pi^+$ and charge conj.', fontsize=14, color='black', transform=ax.transAxes)
     ax.text(0.60, 0.78, r'pp, $\sqrt{\mathrm{s}}$ = 13.6 TeV', fontsize=14, color='black', transform=ax.transAxes)
 
-    plt.savefig("test/cross_sections/differential_xsec_both.pdf")
+    plt.savefig("test/2026_mb_pp/cross_sections/differential_xsec_both.pdf")
     plt.close()
 
 def plot_differential_os_over_ls(pt_bins, os_over_ls):
@@ -217,7 +217,7 @@ def plot_differential_os_over_ls(pt_bins, os_over_ls):
     ax.text(0.05, 0.84, r'$\mathrm{D}^0 \rightarrow K^- \pi^+$ and charge conj.', fontsize=14, color='black', transform=ax.transAxes)
     ax.text(0.05, 0.78, r'pp, $\sqrt{\mathrm{s}}$ = 13.6 TeV', fontsize=14, color='black', transform=ax.transAxes)
 
-    plt.savefig(f"test/cross_sections/differential_os_over_ls.pdf")
+    plt.savefig(f"test/2026_mb_pp/cross_sections/differential_os_over_ls.pdf")
     plt.close()
 
     return
@@ -304,7 +304,7 @@ def plot_int_cross_xsecs(xsec_os, xsec_ls):
     ax.text(0.75, 0.22, r'$\mathrm{D}^{0}\bar{\mathrm{D}}^{0}$', fontsize=13, color='black', transform=ax.transAxes)
 
 
-    plt.savefig("test/cross_sections/integrated_cross_sections.pdf")
+    plt.savefig("test/2026_mb_pp/cross_sections/integrated_cross_sections.pdf")
     plt.close()
 
     return
@@ -374,8 +374,8 @@ def plot_sigma_eff(r_os, r_ls):
     ax.text(0.57, 0.48, r'$\mathrm{D}^{0}\mathrm{D}^{0} + \bar{\mathrm{D}}^{0}\bar{\mathrm{D}}^{0}$', fontsize=13, color='black', transform=ax.transAxes)
     ax.text(0.57, 0.22, r'$\mathrm{D}^{0}\bar{\mathrm{D}}^{0}$', fontsize=13, color='black', transform=ax.transAxes)
 
-    plt.savefig("test/cross_sections/ratio_cross_sections.pdf")
-    print("Figure saved as test/cross_sections/ratio_cross_sections.pdf")
+    plt.savefig("test/2026_mb_pp/cross_sections/ratio_cross_sections.pdf")
+    print("Figure saved as test/2026_mb_pp/cross_sections/ratio_cross_sections.pdf")
     plt.close()
 
     return

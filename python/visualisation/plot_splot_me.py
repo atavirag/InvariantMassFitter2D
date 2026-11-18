@@ -100,7 +100,7 @@ def set_y_range(hists, logy):
     if logy:
         lo, hi = 1e-4 * ymax, 5.0 * ymax
     else:
-        lo, hi = min(0.0, 1.2 * ymin), 1.4 * ymax   # sWeights can give negative bins
+        lo, hi = max(0.0, 0.8 * ymin), 1.4 * ymax   # sWeights can give negative bins
     for h in hists:
         h.SetMinimum(lo)
         h.SetMaximum(hi)

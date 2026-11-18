@@ -1,6 +1,6 @@
 input:
   #filename: ~/Codigo/Analysis/Double-D/InvariantMassFitter2D/data/efficiencies/Eff_times_Acc_Map_weighted.root
-  filename: ~/Codigo/Analysis/Double-D/InvariantMassFitter2D/data/AnalysisResults/AnalysisResults_MC_cutsMingyu.root
+  filename: ~/analysis/double-D/InvariantMassFitter2D/data/AnalysisResults/AnalysisResults_g5.root
   treename: hf-task-d0/
   histoname:
     #reconstructed:
@@ -27,7 +27,7 @@ rapidity:
   cut: 0.5 # selection |y| < cut on the generated histogram, null if not cut
 
 output:
-  dir: ./
+  dir: ../../plots/efficiencies/eff_g5_mb
   save:
     TEfficiency: True # save TEfficiency instances in output .root file
     TH1: True # save TH1 histograms in output .root file
@@ -36,10 +36,10 @@ output:
       overlap: True # for overlap canvas (see overlap entry below)
       extension: pdf, png # root not needed, all canvas are stored in .root file anyway
   plots:
-    label: AccEffD0ToKPi_cutsMingyu # label in output files (file names, .root entries)
+    label: AccEffD0ToKPi_g5 # label in output files (file names, .root entries)
     y_axis:
       name: "(Acc. #times #varepsilon)"
-      min: 1.e-3
+      min: 1.e-2
       max: 1.
       log_scale: True
     overlap: Prompt, Nonprompt # options available: All, Prompt, Nonprompt, null (if not overlap wanted)
