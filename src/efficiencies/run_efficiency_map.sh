@@ -6,4 +6,4 @@ mkdir -p "$BUILD_DIR"
 rm -f "$BUILD_DIR"/*_cxx.* "$BUILD_DIR"/*_rdict.pcm
 
 cd "$SCRIPT_DIR" || exit 1
-root -b computeEfficiencyMap.cxx+
+root -b -q -e "gSystem->SetBuildDir(\"$BUILD_DIR\", kTRUE);" -e ".x computeEfficiencyMap.cxx+"
