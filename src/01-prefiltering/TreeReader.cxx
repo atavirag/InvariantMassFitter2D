@@ -1,8 +1,12 @@
 // TreeReader.cpp
 #include "TreeReader.h"
 #include <iostream>
+#include <stdexcept>
+#include <limits>
+#include <cmath>
+#include "TLeaf.h"
 
-TreeReader::TreeReader(TTree* tree) : _tree(tree) {
+TreeReader::TreeReader(TTree* tree, const MLCutConfig* ml) : _tree(tree) {
     if (!_tree) {
         std::cerr << "ERROR: tree not found!" << std::endl;
         return;
@@ -25,6 +29,38 @@ TreeReader::TreeReader(TTree* tree) : _tree(tree) {
     _tree->SetBranchAddress("fCandidateType1", &typeCand1);
     _tree->SetBranchAddress("fCandidateType2", &typeCand2);
     _tree->SetBranchAddress("fPairType", &typePair);
+
+    // Optional ML score branches (tree O2d0pairml, attached as friend; std::vector<float>)
+    if (ml && ml->enabled) {
+        const char* names[4] = {"fMlProbD0Cand1", "fMlProbD0barCand1", "fMlProbD0Cand2", "fMlProbD0barCand2"};
+        for (int i = 0; i < 4; i++) {
+            TLeaf* leaf = _tree->GetLeaf(names[i]);
+            if (!leaf) {
+                std::cerr << "ERROR: ML branch '" << names[i] << "' not found. Available branches:" << std::endl;
+                _tree->Print();
+                throw std::runtime_error(std::string("Missing ML branch ") + names[i]);
+            }
+            if (std::string(leaf->GetTypeName()) != "Float_t")
+                throw std::runtime_error(std::string("ML branch ") + names[i] + " has type " + leaf->GetTypeName() + ", expected Float_t");
+            TLeaf* counter = leaf->GetLeafCount();
+            if (counter) {
+                mlHasCounter[i] = true;
+                if (counter->GetMaximum() > kMaxML)
+                    throw std::runtime_error(std::string("ML array ") + names[i] + " longer than " + std::to_string(kMaxML));
+                mlCounterIsU[i] = (std::string(counter->GetTypeName()) == "UInt_t");
+                std::cout << "   ML branch " << names[i] << ": variable-length array, counter '" << counter->GetName()
+                          << "' (" << counter->GetTypeName() << ")" << std::endl;
+                if (mlCounterIsU[i]) _tree->SetBranchAddress(counter->GetName(), &mlNU[i]);
+                else                 _tree->SetBranchAddress(counter->GetName(), &mlNI[i]);
+            } else {
+                mlFixedLen[i] = leaf->GetLen();
+                if (mlFixedLen[i] > kMaxML) throw std::runtime_error(std::string("ML array too long: ") + names[i]);
+                std::cout << "   ML branch " << names[i] << ": fixed-length array of " << mlFixedLen[i] << std::endl;
+            }
+            _tree->SetBranchAddress(names[i], mlArr[i]);
+        }
+        _readML = true;
+    }
 }
 
 std::vector<CandidatePair> TreeReader::getAllEntries() {
@@ -44,6 +80,16 @@ std::vector<CandidatePair> TreeReader::getAllEntries() {
         pair.mbar1 = mDbarCand1;   pair.mbar2 = mDbarCand2;
         pair.type1 = typeCand1; pair.type2 = typeCand2;
         pair.pairType = typePair;
+        if (_readML) {
+            // The vector is empty when the candidate was not selected under that hypothesis
+            auto fill = [&](float* dst, int i) {
+                int n = mlHasCounter[i] ? (mlCounterIsU[i] ? (int)mlNU[i] : (int)mlNI[i]) : mlFixedLen[i];
+                for (int c = 0; c < NMLClasses; c++)
+                    dst[c] = (c < n && c < kMaxML) ? mlArr[i][c] : std::numeric_limits<float>::quiet_NaN();
+            };
+            fill(pair.mlD1, 0);  fill(pair.mlDbar1, 1);
+            fill(pair.mlD2, 2);  fill(pair.mlDbar2, 3);
+        }
         entries.push_back(pair);
     }
 

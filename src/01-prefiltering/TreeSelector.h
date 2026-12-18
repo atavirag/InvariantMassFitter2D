@@ -11,6 +11,7 @@ class TreeSelector {
 public:
     TreeSelector(const std::vector<CandidatePair>& rawEntries);
     void applyCuts(double ptMin, double ptMax, double yMin, double yMax, bool removeAmbiguous = true);
+    void applyMLCuts(const MLCutConfig& cfg);
     void applyMassCutsAndDuplicate(double massMin, double massMax);
     ROOT::Math::PxPyPzMVector createLorentzVector(double const &phi, double const &y, double const &pt, double const &m);
     void applyPairPtCut(double pairPtMin, double pairPtMax);

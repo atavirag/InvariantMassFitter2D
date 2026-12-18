@@ -2,6 +2,7 @@
 #include "TreeSelector.h"
 #include "Math/Vector4D.h"
 #include <bitset>
+#include <cmath>
 #include <iostream>
 
 TreeSelector::TreeSelector(const std::vector<CandidatePair>& rawEntries) : _rawEntries(rawEntries) {}
@@ -32,6 +33,50 @@ void TreeSelector::applyCuts(double ptMin, double ptMax, double yMin, double yMa
     std::cout << "Selected " << _selectedEntries.size() << " entries out of " << _rawEntries.size() << std::endl;
     std::cout << "Counter before ambiguous: " << counterBeforeAmbiguous
               << "; Counter after ambiguous: " << counterAfterAmbiguous << std::endl;
+}
+
+// pT-dependent cuts on the ML scores (bkg / non-prompt / prompt) of each candidate.
+// Must run AFTER applyMassCutsAndDuplicate: each entry then has a single pair type, which
+// fixes the mass hypothesis (D0 or D0bar) of each candidate and hence which scores to use.
+// Candidates whose pT falls outside the configured bins are rejected, as are candidates
+// without scores for the required hypothesis.
+void TreeSelector::applyMLCuts(const MLCutConfig& cfg) {
+    if (!cfg.enabled) return;
+
+    long nFail[NMLClasses] = {0, 0, 0};
+    long nNoScore = 0, nOutOfBins = 0;
+    auto passes = [&](double pt, const float* score) {
+        int bin = -1;
+        for (size_t b = 0; b + 1 < cfg.ptBins.size(); b++) {
+            if (pt >= cfg.ptBins[b] && pt < cfg.ptBins[b + 1]) { bin = (int)b; break; }
+        }
+        if (bin < 0) { nOutOfBins++; return false; }
+        bool ok = true;
+        for (int c = 0; c < NMLClasses; c++) {
+            if (std::isnan(score[c])) { nNoScore++; return false; }
+            if ((!cfg.minCut[c].empty() && score[c] < cfg.minCut[c][bin]) ||
+                (!cfg.maxCut[c].empty() && score[c] > cfg.maxCut[c][bin])) { nFail[c]++; ok = false; }
+        }
+        return ok;
+    };
+
+    std::vector<CandidatePair> filtered;
+    for (auto pair : _selectedEntries) {
+        const float *s1 = nullptr, *s2 = nullptr;
+        if (TESTBIT(pair.pairType, DD))             { s1 = pair.mlD1;    s2 = pair.mlD2;    }
+        else if (TESTBIT(pair.pairType, DbarDbar))  { s1 = pair.mlDbar1; s2 = pair.mlDbar2; }
+        else if (TESTBIT(pair.pairType, DDbar))     { s1 = pair.mlD1;    s2 = pair.mlDbar2; }
+        else if (TESTBIT(pair.pairType, DbarD))     { s1 = pair.mlDbar1; s2 = pair.mlD2;    }
+        if (!s1 || !s2) continue;
+        if (!passes(pair.pt1, s1) || !passes(pair.pt2, s2)) continue;
+        for (int c = 0; c < NMLClasses; c++) { pair.ml1[c] = s1[c]; pair.ml2[c] = s2[c]; }
+        filtered.push_back(pair);
+    }
+    std::cout << "ML cuts: candidates failing bkg / nonprompt / prompt: " << nFail[MLBkg] << " / "
+              << nFail[MLNonPrompt] << " / " << nFail[MLPrompt] << " (no scores: " << nNoScore
+              << ", pT outside bins: " << nOutOfBins << ")" << std::endl;
+    std::cout << "ML cuts: kept " << filtered.size() << " of " << _selectedEntries.size() << " pairs" << std::endl;
+    _selectedEntries = std::move(filtered);
 }
 
 void TreeSelector::applyMassCutsAndDuplicate(double massMin, double massMax) {
@@ -180,6 +225,12 @@ void TreeSelector::saveTreesOSvsLS(const std::string& osFilename, const std::str
         tree.Branch("type1", &entry.type1);
         tree.Branch("type2", &entry.type2);
         tree.Branch("pairType", &entry.pairType);
+        tree.Branch("mlBkg1", &entry.ml1[MLBkg]);
+        tree.Branch("mlPrompt1", &entry.ml1[MLPrompt]);
+        tree.Branch("mlNonPrompt1", &entry.ml1[MLNonPrompt]);
+        tree.Branch("mlBkg2", &entry.ml2[MLBkg]);
+        tree.Branch("mlPrompt2", &entry.ml2[MLPrompt]);
+        tree.Branch("mlNonPrompt2", &entry.ml2[MLNonPrompt]);
         tree.Branch("pairPt", &pairPt); // new branch for the pair transverse momentum
         tree.Branch("pairMass", &pairM); // new branch for the pair invariant mass
     };

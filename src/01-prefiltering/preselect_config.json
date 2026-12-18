@@ -1,12 +1,24 @@
 {
-  "input_file": " ~/analysis/double-D/InvariantMassFitter2D/data/AO2Ds/AO2D_full_2026.root",
+  "input_file": " ~/analysis/double-D/InvariantMassFitter2D/data/AO2Ds/AO2D_data_second_bdt_biao.root",
   "_input_file": "~/Codigo/Analysis/Double-D/InvariantMassFitter2D/data/AO2Ds/AO2D_OO_data.root",
   "tree_name": "O2d0pair",
-  "output_dir": " ~/analysis/double-D/InvariantMassFitter2D/data/data_2026_full",
+  "output_dir": " ~/analysis/double-D/InvariantMassFitter2D/data/data_FD_cut_manual",
   "fixed": {
-    "eta_min": -0.7,
-    "eta_max": 0.7,
-    "remove_ambiguous": false
+    "eta_min": -0.5,
+    "eta_max": 0.5,
+    "remove_ambiguous": false,
+    "ml_cuts": {
+      "enabled": true,
+      "_comment": "Scores come from tree 'tree_name' (D0PairMl table, same rows as the pair tree). Class order in the table: bkg, non-prompt, prompt. pt_bins = candidate-pT edges (N+1); min/max = one value per bin, omit a key for no cut.",
+      "tree_name": "O2d0pairml",
+      "pt_bins": [1, 2, 4, 6, 8, 12, 24],
+      "classes": {
+        "bkg":       { "max": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+        "nonprompt": { "min": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                       "max": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5] },
+        "prompt":    { "min": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+      }
+    }
   },
   "_mass_bins": {
     "min": [1.70, 1.71, 1.72, 1.73, 1.74, 1.75],
